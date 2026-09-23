@@ -253,7 +253,13 @@ panel("panel-uptime", "Uptime", "stat", info("server"),
       options=STAT, defaults={"unit": "s", "decimals": 0},
       transformations=keep(["uptime_in_seconds"]))
 
+# Every CLUSTER INFO and CLUSTER NODES panel fails on a server started without
+# cluster-enabled, and says so rather than leaving the error unexplained.
+NOT_CLUSTER = ("On a server without cluster-enabled the command fails with "
+               "\"This instance has cluster support disabled\", which is expected.")
+
 panel("panel-cluster-state", "Cluster state", "stat", query(command="clusterInfo"),
+      description="cluster_state from CLUSTER INFO. " + NOT_CLUSTER,
       options=dict(STAT, colorMode="background"),
       defaults={"mappings": [
           {"type": "value", "options": {"ok": {"color": "green", "index": 0},
@@ -516,6 +522,8 @@ panel("panel-rdb-changes", "Changes since last save", "timeseries", info("persis
                            rename={"rdb_changes_since_last_save": "Changes"}))
 
 panel("panel-aof-size", "AOF size", "timeseries", info("persistence", stream=True),
+      description=("The aof_* size fields exist only while appendonly is yes. With it off, "
+                   "which is Redis's default, the panel reports Data is missing a number field."),
       options=TS, defaults={"unit": "bytes", "custom": TS_LINE},
       transformations=keep(["aof_current_size", "aof_base_size", "aof_buffer_length",
                             "aof_pending_rewrite", "time"],
@@ -822,7 +830,7 @@ row("Modules and search", [
 
 panel("panel-cluster-nodes", "Nodes", "table", query(command="clusterNodes"),
       description=("CLUSTER NODES. Slots counts the slots served by the node, and a node serving "
-                   "several ranges is counted across all of them."),
+                   "several ranges is counted across all of them. " + NOT_CLUSTER),
       options=TABLE,
       defaults={"custom": {"align": "auto", "filterable": True}},
       overrides=[{"matcher": {"id": "byName", "options": "Flags"},
@@ -833,6 +841,7 @@ panel("panel-cluster-nodes", "Nodes", "table", query(command="clusterNodes"),
                                          "result": {"color": "red", "index": 0}}}]}]}])
 
 panel("panel-cluster-slots", "Slots", "stat", query(command="clusterInfo"),
+      description="Slot and node counts from CLUSTER INFO. " + NOT_CLUSTER,
       options=STAT_ALL,
       transformations=keep(["cluster_slots_assigned", "cluster_slots_ok", "cluster_slots_pfail",
                             "cluster_slots_fail", "cluster_known_nodes", "cluster_size"],
@@ -842,12 +851,14 @@ panel("panel-cluster-slots", "Slots", "stat", query(command="clusterInfo"),
                                    "cluster_known_nodes": "Known nodes", "cluster_size": "Size"}))
 
 panel("panel-cluster-epoch", "Epochs", "stat", query(command="clusterInfo"),
+      description="Configuration epochs from CLUSTER INFO. " + NOT_CLUSTER,
       options=STAT_ALL,
       transformations=keep(["cluster_current_epoch", "cluster_my_epoch"],
                            rename={"cluster_current_epoch": "Current", "cluster_my_epoch": "This node"}))
 
 panel("panel-cluster-messages", "Cluster bus messages", "timeseries",
       query(command="clusterInfo", stream=True),
+      description="Cluster bus traffic from CLUSTER INFO. " + NOT_CLUSTER,
       options=TS, defaults={"custom": TS_LINE},
       transformations=keep(["cluster_stats_messages_sent", "cluster_stats_messages_received",
                             "cluster_stats_messages_fail_received",
@@ -866,7 +877,8 @@ panel("panel-cluster-links", "Cluster links", "timeseries", info("memory", strea
 
 panel("panel-cluster-migration", "Slot migration", "timeseries",
       query(command="clusterInfo", stream=True),
-      description="The cluster_slot_migration_* counters are Redis 8.x, atomic slot migration.",
+      description=("The cluster_slot_migration_* counters are Redis 8.x, atomic slot migration. "
+                   + NOT_CLUSTER),
       options=TS, defaults={"custom": TS_LINE},
       transformations=keep(["cluster_slot_migration_active_tasks",
                             "cluster_slot_migration_active_trim_running",
@@ -891,7 +903,7 @@ row("Cluster", [
 # ----------------------------------------------------------------- Hotkeys ---
 
 panel("panel-hotkeys", "Hot keys", "table", query(command="hotkeysGet"),
-      description=("HOTKEYS GET, added in Redis 8.6. Empty until HOTKEYS START runs, and the "
+      description=("HOTKEYS GET, added in Redis 8.6. Empty until HOTKEYS START METRICS runs, and the "
                    "command is @admin @dangerous so a read only dashboard user gets NOPERM."),
       options=dict(TABLE, sortBy=[{"displayName": "CPU Time", "desc": True}]),
       defaults={"custom": {"align": "auto", "filterable": True}})
@@ -902,7 +914,10 @@ panel("panel-hotkeys-note", "Enabling hot key tracking", "text", [],
           "by default and the dashboard never starts it, because `HOTKEYS START` and `HOTKEYS STOP` "
           "change server state and a dashboard refresh must not.\n\n"
           "Start it from a shell:\n\n"
-          "```\nredis-cli HOTKEYS START\n```\n\n"
+          "```\nredis-cli HOTKEYS START METRICS 2 CPU NET\n```\n\n"
+          "`METRICS` is required, and names how many of the two orderings to collect "
+          "followed by the orderings themselves; `COUNT`, `DURATION` and `SAMPLE` are "
+          "optional.\n\n"
           "The command family is `@admin @dangerous`, so a dashboard user needs it granted "
           "explicitly, otherwise the panel shows *NOPERM*:\n\n"
           "```\nACL SETUSER grafana +hotkeys|get\n```")})

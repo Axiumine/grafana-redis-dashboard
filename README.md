@@ -16,7 +16,8 @@ tools/build_dashboard.py        the generator
 
 Requirements: Grafana 12.x or 13.x, Redis 8.x, and
 [Axiumine/grafana-redis-datasource](https://github.com/Axiumine/grafana-redis-datasource)
-3.0.0. The stock `redis-datasource` 2.2.1 from the catalogue will render only part
+3.1.0. Its 3.0.0 renders every row but leaves the hot keys table empty on Redis 8.10.
+The stock `redis-datasource` 2.2.1 from the catalogue will render only part
 of the dashboard, and 2.3.0 of the fork still registers under that same old id —
 see [The plugin](#the-plugin) below.
 
@@ -147,8 +148,9 @@ dashboard uses `type: "command", command: "info", section: …` everywhere.
 
 Panels that need a feature the server does not have degrade to an error or *No data*
 rather than lying: the cluster row on a standalone server, the search row without the
-query engine, the hot keys row before `HOTKEYS START`. Each of those panels says so in
-its description, and the two text panels explain the setup.
+query engine, the hot keys row before `HOTKEYS START`, and *AOF size* while
+`appendonly` is `no`, which is Redis's default. Each of those panels says so in its
+description, and the two text panels explain the setup.
 
 ### Refresh and streaming
 
@@ -205,7 +207,7 @@ the newest version Grafana 12 understands and the file has to import on both.
 ## The plugin
 
 The dashboard needs [Axiumine/grafana-redis-datasource](https://github.com/Axiumine/grafana-redis-datasource)
-3.0.0, a fork of `RedisGrafana/grafana-redis-datasource` 2.2.1, whose last release
+3.1.0, a fork of `RedisGrafana/grafana-redis-datasource` 2.2.1, whose last release
 predates Redis 8. In short, the fork adds:
 
 - `SLOWLOG GET` **Arg Count** (Redis 8.10) and a **Truncated** flag
@@ -214,8 +216,10 @@ predates Redis 8. In short, the fork adds:
 - `HOTKEYS GET` (Redis 8.6) as a query type
 - a time field on streamed replies, which is what makes streamed `INFO` plottable
 - `CLUSTER NODES` slot, hostname and timestamp fixes
+- in 3.1.0, `HOTKEYS GET` as Redis 8.10 actually answers it: the reply map arrives
+  wrapped in a one-element array, and 3.0.0 read that as a map with no entries
 
-Full list in the fork's `CHANGELOG.md`, entries 2.3.0 and 3.0.0.
+Full list in the fork's `CHANGELOG.md`, entries 2.3.0, 3.0.0 and 3.1.0.
 
 The plugin id changed in 3.0.0, from upstream's `redis-datasource` to
 `axiumine-redis-datasource`, so the fork no longer drops in over the catalogue build.
@@ -258,15 +262,19 @@ only way to read node-local sections such as `threads`, `keysizes` and `commands
 The Grafana user needs at minimum:
 
 ```
-ACL SETUSER grafana on >… ~* &* +@read +info +client|list +slowlog|get +cluster|info +cluster|nodes +latency +memory|stats
+ACL SETUSER grafana on >… ~* &* +@read +ping +info +client|list +slowlog|get +cluster|info +cluster|nodes +cluster|slots +latency +memory|stats
 ```
+
+`+ping` is what the datasource's *Save & test* sends, and `+cluster|slots` is what the
+cluster client asks for before any query. Neither is in `+@read`, so without them a
+fresh server fails the health check with `NOPERM` before the dashboard is ever opened.
 
 Add `+hotkeys|get` (`@admin`, `@dangerous`) only if you want the hot keys row.
 
 ## Verified against
 
 Redis 8.10.1, three nodes in cluster mode, and a standalone 8.10 container; Grafana
-12.2.0 and 13.2.1. Every row was checked in a browser against both, including the
+12.2.0, 13.2.1 and 13.2.2. Every row was checked in a browser against each, including the
 failure modes listed above.
 
 On 13.2.1 the dashboard was also exercised through all three client configurations
@@ -274,6 +282,17 @@ of the datasource — cluster client, a single cluster node addressed as a stand
 server, and the standalone container — with every row expanded. The only panel that
 reports an error is *Cluster state* against the standalone container, which is the
 `CLUSTER INFO` failure mode described above.
+
+On 13.2.2 the same three configurations were exercised with plugin 3.1.0, signed,
+against a disposable replica of that setup — three 8.10.1 nodes in cluster mode and a
+standalone 8.10.1 — behind an ACL user holding exactly the permissions above plus
+`+hotkeys|get`. All 65 queries were run through Grafana's query API for each
+configuration, and the dashboard was loaded in a browser for each with every row
+expanded: 67 panels, no page error and no uncaught exception. Against the standalone
+server *Cluster state*, *Nodes*, *Slots* and *Epochs* report the `CLUSTER` failure
+mode, and on every configuration *AOF size* reports a missing field until
+`appendonly` is turned on, after which it draws all four series. The hot keys table
+fills once `HOTKEYS START METRICS 2 CPU NET` has run.
 
 Reaching that point needed a fix in the plugin, released in its 3.0.0: Grafana 13
 releases the buffers of frames it has stopped rendering by assigning

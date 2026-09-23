@@ -450,7 +450,7 @@
         "spec": {
           "id": 5,
           "title": "Cluster state",
-          "description": "",
+          "description": "cluster_state from CLUSTER INFO. On a server without cluster-enabled the command fails with \"This instance has cluster support disabled\", which is expected.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -3255,7 +3255,7 @@
         "spec": {
           "id": 30,
           "title": "AOF size",
-          "description": "",
+          "description": "The aof_* size fields exist only while appendonly is yes. With it off, which is Redis's default, the panel reports Data is missing a number field.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -6382,7 +6382,7 @@
         "spec": {
           "id": 59,
           "title": "Nodes",
-          "description": "CLUSTER NODES. Slots counts the slots served by the node, and a node serving several ranges is counted across all of them.",
+          "description": "CLUSTER NODES. Slots counts the slots served by the node, and a node serving several ranges is counted across all of them. On a server without cluster-enabled the command fails with \"This instance has cluster support disabled\", which is expected.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -6487,7 +6487,7 @@
         "spec": {
           "id": 60,
           "title": "Slots",
-          "description": "",
+          "description": "Slot and node counts from CLUSTER INFO. On a server without cluster-enabled the command fails with \"This instance has cluster support disabled\", which is expected.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -6597,7 +6597,7 @@
         "spec": {
           "id": 61,
           "title": "Epochs",
-          "description": "",
+          "description": "Configuration epochs from CLUSTER INFO. On a server without cluster-enabled the command fails with \"This instance has cluster support disabled\", which is expected.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -6699,7 +6699,7 @@
         "spec": {
           "id": 62,
           "title": "Cluster bus messages",
-          "description": "",
+          "description": "Cluster bus traffic from CLUSTER INFO. On a server without cluster-enabled the command fails with \"This instance has cluster support disabled\", which is expected.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -6927,7 +6927,7 @@
         "spec": {
           "id": 64,
           "title": "Slot migration",
-          "description": "The cluster_slot_migration_* counters are Redis 8.x, atomic slot migration.",
+          "description": "The cluster_slot_migration_* counters are Redis 8.x, atomic slot migration. On a server without cluster-enabled the command fails with \"This instance has cluster support disabled\", which is expected.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -7047,7 +7047,7 @@
         "spec": {
           "id": 65,
           "title": "Hot keys",
-          "description": "HOTKEYS GET, added in Redis 8.6. Empty until HOTKEYS START runs, and the command is @admin @dangerous so a read only dashboard user gets NOPERM.",
+          "description": "HOTKEYS GET, added in Redis 8.6. Empty until HOTKEYS START METRICS runs, and the command is @admin @dangerous so a read only dashboard user gets NOPERM.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -7145,7 +7145,7 @@
             "spec": {
               "options": {
                 "mode": "markdown",
-                "content": "`HOTKEYS GET` reports the keys collected since tracking was started. Tracking is not on by default and the dashboard never starts it, because `HOTKEYS START` and `HOTKEYS STOP` change server state and a dashboard refresh must not.\n\nStart it from a shell:\n\n```\nredis-cli HOTKEYS START\n```\n\nThe command family is `@admin @dangerous`, so a dashboard user needs it granted explicitly, otherwise the panel shows *NOPERM*:\n\n```\nACL SETUSER grafana +hotkeys|get\n```"
+                "content": "`HOTKEYS GET` reports the keys collected since tracking was started. Tracking is not on by default and the dashboard never starts it, because `HOTKEYS START` and `HOTKEYS STOP` change server state and a dashboard refresh must not.\n\nStart it from a shell:\n\n```\nredis-cli HOTKEYS START METRICS 2 CPU NET\n```\n\n`METRICS` is required, and names how many of the two orderings to collect followed by the orderings themselves; `COUNT`, `DURATION` and `SAMPLE` are optional.\n\nThe command family is `@admin @dangerous`, so a dashboard user needs it granted explicitly, otherwise the panel shows *NOPERM*:\n\n```\nACL SETUSER grafana +hotkeys|get\n```"
               },
               "fieldConfig": {
                 "defaults": {
